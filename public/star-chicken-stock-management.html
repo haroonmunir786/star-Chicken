@@ -88,8 +88,27 @@ function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"
 function fd(s){return new Date(s+"T00:00").toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}).replace(/ /g,"-")}
 let date=ymd(new Date()),rangeFrom=date,cur=BR[0],draft=null,dirty=false,view="dash";
 function toast(m){const t=$("toast");t.textContent=m;t.className="s";setTimeout(()=>t.className="",2200)}
-let cloudReady=false, saveQueue=Promise.resolve();
-async function persist(){if(!cloudReady)throw new Error('Cloud is not ready; changes were not saved.');const payload={stockDB:DB,posSales:POS_SALES};saveQueue=saveQueue.catch(()=>{}).then(async()=>{const r=await fetch('/api/stock/state',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:payload})});if(r.status===401){location.href='/login';throw new Error('Please sign in again');}if(!r.ok)throw new Error('Could not save stock data to Supabase');});await saveQueue;}
+let cloudReady=false, saveQueue=Promise.resolve(),scDaySaveBusy=false;
+async function scResponseError(r,fallback){
+  const body=await r.json().catch(()=>null);
+  if(r.status===401){location.href='/login';throw new Error('Please sign in again');}
+  if(!r.ok)throw new Error(body?.error||(`${fallback} (HTTP ${r.status})`));
+  return body;
+}
+async function persist(){
+  if(!cloudReady)throw new Error('Cloud is not ready; changes were not saved.');
+  const payload={stockDB:DB,posSales:POS_SALES};
+  saveQueue=saveQueue.catch(()=>{}).then(async()=>{
+    const r=await fetch('/api/stock/state',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:payload})});
+    await scResponseError(r,'Could not save stock data to Supabase');
+  });
+  await saveQueue;
+}
+async function persistDay(branch,day,rows){
+  if(!cloudReady)throw new Error('Cloud is not ready; changes were not saved.');
+  const r=await fetch('/api/stock/day',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({branch,date:day,rows})});
+  return await scResponseError(r,'Could not save this stock sheet');
+}
 function reloadDB(){}
 /** Apply POS Product Sale qty into Sale column for branch+date (source of truth for Sale). */
 function applyPosSales(b,d,rows){
@@ -232,7 +251,22 @@ $("tb").addEventListener("focusin",e=>{const tr=e.target.closest("tr");if(tr)$("
 $("tb").addEventListener("focusout",e=>{const tr=e.target.closest("tr");if(tr)setTimeout(()=>{if(!tr.contains(document.activeElement))tr.classList.remove("row-active")},0)});
 $("tb").addEventListener("keydown",e=>{if(!["Enter","ArrowDown","ArrowUp"].includes(e.key))return;e.preventDefault();let tr=e.target.closest("tr"),d=e.key==="ArrowUp"?-1:1;
 do{tr=d>0?tr.nextElementSibling:tr.previousElementSibling}while(tr&&tr.style.display==="none");if(tr){const x=tr.querySelector(`input[data-c="${e.target.dataset.c}"]`);if(x&&!x.disabled){x.focus();x.select()}}});
-async function save(){if(!scInventoryCanEdit()){toast('Staff can only save today’s stock sheet');return;}draft.r=applyPosSales(cur,date,draft.r);(DB[cur]=DB[cur]||{})[date]={r:JSON.parse(JSON.stringify(draft.r))};try{await persist();dirty=false;toast("Saved to Supabase: "+cur+" – "+fd(date));sheet();if(scStockCatchup)scStockEventRefresh()}catch(e){toast(e.message||"Cloud save failed");}}
+async function save(){
+ if(!scInventoryCanEdit()||scDaySaveBusy){toast('Staff can only save today’s stock sheet');return;}
+ scDaySaveBusy=true;const btn=$('scStockSaveBtn');if(btn)btn.disabled=true;
+ const submitted=applyPosSales(cur,date,draft.r).map(row=>row.slice(0,4));
+ try{
+  const result=await persistDay(cur,date,submitted);
+  const savedRows=Array.isArray(result.rows)?result.rows:submitted;
+  (DB[cur]=DB[cur]||{})[date]={...(DB[cur][date]||{}),r:JSON.parse(JSON.stringify(savedRows))};
+  (POS_SALES[cur]=POS_SALES[cur]||{})[date]=Array.isArray(result.sales)?result.sales:[];
+  if(result.previousDate&&Array.isArray(result.previousSales))(POS_SALES[cur]=POS_SALES[cur]||{})[result.previousDate]=result.previousSales;
+  draft={b:cur,d:date,r:JSON.parse(JSON.stringify(savedRows))};dirty=false;
+  toast("Saved to Supabase: "+cur+" – "+fd(date));sheet();
+  if(scStockCatchup)scStockEventRefresh();
+ }catch(e){toast(e.message||"Cloud save failed");}
+ finally{scDaySaveBusy=false;if(btn)btn.disabled=!scInventoryCanEdit();}
+}
 /* Previous-day opening is filled automatically by mk(); no manual reset needed. */
 /* ---------- reports ---------- */
 function preset(t){const d=new Date(date+"T00:00");let f=new Date(d);if(t==="w")f.setDate(d.getDate()-((d.getDay()+6)%7));if(t==="m")f.setDate(1);$("rf").value=ymd(f);$("rt").value=date;report()}

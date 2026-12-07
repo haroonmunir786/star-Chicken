@@ -823,6 +823,35 @@ const scStockNumeric = x => { const v=Number(x); return Number.isFinite(v)?v:0; 
 const scStockBal = a => scStockNumeric(a?.[0])+scStockNumeric(a?.[1])-scStockNumeric(a?.[2])-scStockNumeric(a?.[3]);
 const scStockRound = x => Math.round(x*1000)/1000;
 const scStockCanonical = x => JSON.stringify(x??null);
+/* Compute authoritative packet sales for ONE branch/day from saved cloud invoices.
+   This keeps Staff from submitting or changing the Sale column themselves. */
+async function scStockSalesForDay(db,branch,day){
+  const catalog=await db.query(`select product_name,stock_index from public.sc_product_catalog where stock_index is not null`);
+  const key=v=>String(v??'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const indexByName=new Map();
+  let maxIndex=-1;
+  for(const p of catalog.rows){
+    const ix=Number(p.stock_index);
+    if(!Number.isInteger(ix)||ix<0||ix>1000)continue;
+    indexByName.set(key(p.product_name),ix);
+    if(ix>maxIndex)maxIndex=ix;
+  }
+  const sales=new Array(maxIndex+1).fill(0);
+  const invoices=await db.query(`select i.items from public.invoices i
+    where i.invoice_date=$1::date and lower(trim(i.shop_name))=lower(trim($2))
+      and not exists(select 1 from public.sc_credit_voids v where v.invoice_id=i.id)`,[day,branch]);
+  for(const invoice of invoices.rows){
+    const lines=Array.isArray(invoice.items)?invoice.items:[];
+    for(const line of lines){
+      const name=line&&(line.name||line.productName||line.product||line.detail);
+      const ix=indexByName.get(key(name));
+      if(ix===undefined)continue;
+      const qty=Number(line?.qty??line?.quantity??0);
+      if(Number.isFinite(qty)&&qty>=0)sales[ix]+=qty;
+    }
+  }
+  return sales.map(x=>Math.round(x*100)/100);
+}
 function scStockProtectedChanges(oldDb={},newDb={},today=scStockToday(),oldSales={}) {
   const branches=new Set([...Object.keys(oldDb||{}),...Object.keys(newDb||{})]);
   for (const branch of branches) {
@@ -950,6 +979,99 @@ app.put('/api/stock/state', auth, async (req, res) => {
     await client.query('commit');scStockStateCache.invalidate();res.json({ok:true,updatedAt:r.rows[0].updated_at});
   }catch(e){await client.query('rollback').catch(()=>{});console.error('Could not save stock state:',e);res.status(500).json({error:'Could not save stock data. Verify the cloud state connection.'});}
   finally{client.release();}
+});
+
+/* Save one branch/day only. The browser no longer uploads the complete multi-branch
+   stock history on every daily Receive/Return save. Existing dates and branches are
+   preserved in-place; Sales are recalculated from cloud invoices on the server. */
+app.put('/api/stock/day', auth, async (req,res)=>{
+  const identity=readRoleIdentity(req);
+  if(!identity)return res.status(403).json({error:'POS Staff or Admin login required for stock changes'});
+  const branch=String(req.body?.branch||'').trim();
+  const day=String(req.body?.date||'').trim();
+  const rows=req.body?.rows;
+  const branches=new Set(['Hatchery','Kasur','Gajjumatta','Mustafabad','Gulshan Ravi','Murghzar']);
+  const validDate=/^\d{4}-\d{2}-\d{2}$/.test(day)&&!Number.isNaN(Date.parse(day+'T00:00:00Z'))&&new Date(day+'T00:00:00Z').toISOString().slice(0,10)===day;
+  if(!branches.has(branch))return res.status(400).json({error:'Choose a valid stock branch'});
+  if(!validDate)return res.status(400).json({error:'Choose a valid stock date'});
+  if(!Array.isArray(rows)||rows.length>500)return res.status(400).json({error:'Stock rows are missing or exceed the allowed product count'});
+  let cleanRows;
+  try{
+    cleanRows=rows.map((row,i)=>{
+      if(!Array.isArray(row)||row.length>4)throw new Error('Invalid stock row '+(i+1));
+      const out=[];
+      for(let c=0;c<4;c++){
+        const v=row[c]??'';
+        if(v===''||v===null){out.push('');continue;}
+        const n=Number(v);
+        if(!Number.isFinite(n)||n<0)throw new Error('Enter valid non-negative quantities only');
+        out.push(String(v).trim());
+      }
+      return out;
+    });
+  }catch(e){return res.status(400).json({error:e.message||'Invalid stock quantities'});}
+  if(identity.role==='staff'&&day!==scStockToday())return res.status(403).json({error:'Staff can save only today’s stock sheet'});
+  const client=await pool.connect();
+  try{
+    await client.query('begin');
+    await client.query(`insert into public.stock_app_state(id,state,updated_at)
+      values(1,'{"stockDB":{},"posSales":{}}'::jsonb,now()) on conflict(id) do nothing`);
+    // Read only this branch's history rather than the full stock JSON for all branches.
+    const existing=await client.query(`select state->'stockDB'->$1 as branch_db
+      from public.stock_app_state where id=1 for update`,[branch]);
+    const branchDb=existing.rows[0]?.branch_db||{};
+    const priorDate=Object.keys(branchDb).filter(d=>d<day&&Array.isArray(branchDb[d]?.r)).sort().at(-1)||null;
+    const currentSales=await scStockSalesForDay(client,branch,day);
+    const priorSales=priorDate?await scStockSalesForDay(client,branch,priorDate):null;
+    const oldDb={[branch]:branchDb};
+    const newDb=JSON.parse(JSON.stringify(oldDb));
+    newDb[branch]=newDb[branch]||{};
+    const previousRecord=newDb[branch][day]||{};
+    cleanRows=cleanRows.map((row,i)=>{
+      row[2]=currentSales[i] ? String(currentSales[i]) : '';
+      return row;
+    });
+    newDb[branch][day]={...previousRecord,r:cleanRows};
+    if(identity.role!=='admin'){
+      const oldSales={[branch]:priorDate?{[priorDate]:priorSales}:{}};
+      const invalid=scStockProtectedChanges(oldDb,newDb,scStockToday(),oldSales);
+      if(invalid){await client.query('rollback');return res.status(403).json({error:invalid});}
+    }
+    const saved=await client.query(`update public.stock_app_state
+      set state=jsonb_set(
+        jsonb_set(
+          coalesce(state,'{}'::jsonb),
+          '{stockDB}',
+          coalesce(state->'stockDB','{}'::jsonb) ||
+            jsonb_build_object($1::text,
+              coalesce(state->'stockDB'->$1,'{}'::jsonb) ||
+                jsonb_build_object($2::text,
+                  coalesce(state->'stockDB'->$1->$2,'{}'::jsonb) ||
+                    jsonb_build_object('r',$3::jsonb)
+                )
+            ),
+          true
+        ),
+        '{posSales}',
+        coalesce(state->'posSales','{}'::jsonb) ||
+          jsonb_build_object($1::text,
+            coalesce(state->'posSales'->$1,'{}'::jsonb) ||
+              jsonb_build_object($2::text,$4::jsonb) ||
+              case when $5::text is not null then jsonb_build_object($5::text,$6::jsonb) else '{}'::jsonb end
+          ),
+        true
+      ),
+      updated_at=now()
+      where id=1 returning updated_at`,
+      [branch,day,JSON.stringify(cleanRows),JSON.stringify(currentSales),priorDate,priorDate?JSON.stringify(priorSales):'[]']);
+    await client.query('commit');
+    scStockStateCache.invalidate();
+    res.json({ok:true,updatedAt:saved.rows[0]?.updated_at,branch,date:day,rows:cleanRows,sales:currentSales,previousDate:priorDate,previousSales:priorSales});
+  }catch(e){
+    await client.query('rollback').catch(()=>{});
+    console.error('Could not save daily stock sheet:',e);
+    res.status(500).json({error:'Could not save this stock sheet. Please retry; your entries are still on screen.'});
+  }finally{client.release();}
 });
 
 /* ---------- Customer details ---------- */
