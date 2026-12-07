@@ -968,6 +968,7 @@ tbody tr:nth-child(even):hover { background: #FFFBF0; }
   outline: none; border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(211,47,47,0.1);
 }
+.sales-custom-row input[type="date"] { width: 150px; max-width: 100%; text-align: left; font-size: .88rem; font-weight: 600; padding: 0 8px; }
 .sales-custom-result {
   margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(249,168,37,0.35);
   display: none;
@@ -1022,7 +1023,7 @@ tbody tr:nth-child(even):hover { background: #FFFBF0; }
   box-shadow: 0 0 0 3px rgba(211,47,47,0.1);
 }
 .ps-summary {
-  display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px;
 }
 .ps-sum-card {
   background: #FAFAFA; border: 1px solid var(--border); border-radius: 10px;
@@ -1050,7 +1051,7 @@ tbody tr:nth-child(even):hover { background: #FFFBF0; }
 .ps-table .ps-qty { text-align: right; color: var(--ink-soft); }
 .ps-empty { text-align: center; padding: 36px 14px; color: var(--muted); font-size: 0.88rem; }
 @media (max-width: 480px) {
-  .ps-summary { grid-template-columns: 1fr; }
+  .ps-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Product Sale only: moderately wider desktop report and mobile-friendly columns. */
@@ -1123,11 +1124,15 @@ tbody tr:nth-child(even):hover { background: #FFFBF0; }
 #productSaleOverlay #psPartySeg {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 #productSaleOverlay #psPartySeg button {min-width:0;padding:10px 4px;white-space:normal;line-height:1.2}
 #psSalesmanPanel[hidden]{display:none!important}
+#productSaleOverlay #psCustomerWrap {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#productSaleOverlay #psCustomerWrap[hidden] {display:none!important}
 @media(max-width:760px){
   #productSaleOverlay #psPartySeg {grid-template-columns:repeat(3,minmax(0,1fr))}
   #productSaleOverlay #psPartySeg button {font-size:.72rem;padding:9px 3px}
   #productSaleOverlay #psSalesmanPanel {gap:6px}
   #productSaleOverlay #psSalesmanPanel select {min-width:0;width:100%}
+  #productSaleOverlay #psCustomerWrap {width:100%}
+  #productSaleOverlay #psCustomer {min-width:0;width:100%}
 }
 
 /* ─── Action Sheet (Share / Import / Print) ─── */
@@ -3086,10 +3091,16 @@ body.sc-price-staff #discount{pointer-events:none;background:#f0f0f5}
         <button class="btn btn-primary btn-sm" onclick="setPsToday(); refreshProductSaleAnnouncedRate()" style="height:38px;">Today</button>
       </div>
       <div class="ps-date-row" style="margin-top:4px;">
-        <label for="psShop">Party</label>
+        <label for="psShop" id="psShopLabel">Party</label>
         <select id="psShop" onchange="calcProductSale()" style="height:38px;padding:0 10px;border:1.5px solid var(--border);border-radius:9px;font-family:inherit;font-size:0.9rem;background:#fff;min-width:160px;">
           <option value="">All Parties</option>
         </select>
+        <div id="psCustomerWrap">
+          <label for="psCustomer">Customer</label>
+          <select id="psCustomer" onchange="calcProductSale()" style="height:38px;padding:0 10px;border:1.5px solid var(--border);border-radius:9px;font-family:inherit;font-size:0.9rem;background:#fff;min-width:190px;max-width:100%;">
+            <option value="">All Customers</option>
+          </select>
+        </div>
       </div>
       <div class="ps-summary">
         <div class="ps-sum-card">
@@ -3104,7 +3115,12 @@ body.sc-price-staff #discount{pointer-events:none;background:#f0f0f5}
           <div class="ps-lbl">Total Weight</div>
           <div class="ps-val" id="psWgt">0 kg</div>
         </div>
+        <div class="ps-sum-card">
+          <div class="ps-lbl">Total Amount</div>
+          <div class="ps-val" id="psAmount">Rs. 0</div>
+        </div>
       </div>
+      <p id="psCustomerNote" hidden style="margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#fff8e8;color:#76531a;font-size:.8rem"></p>
        <p id="psAnnouncedNote" style="margin:0 0 8px;color:#777;font-size:.74rem">Historical approved product rates are averaged equally over each selected calendar day. Missing approval history is shown as —.</p>
       <div class="ps-table-wrap ps-report-table-wrap">
         <table class="ps-table">
@@ -3175,10 +3191,12 @@ body.sc-price-staff #discount{pointer-events:none;background:#f0f0f5}
       </div>
 
       <div class="sales-custom">
-        <label>Custom period — last N days</label>
+        <label>Custom period — select date range</label>
         <div class="sales-custom-row">
-          <input type="number" id="saleDays" min="1" max="365" value="7" placeholder="Days">
-          <span style="font-size:0.85rem;color:var(--muted);">days</span>
+          <label for="saleCustomFrom" style="display:inline;margin:0;font-size:.72rem">From</label>
+          <input type="date" id="saleCustomFrom" value="">
+          <label for="saleCustomTo" style="display:inline;margin:0;font-size:.72rem">To</label>
+          <input type="date" id="saleCustomTo" value="">
           <button class="btn btn-primary btn-sm" onclick="calcCustomSale()" style="height:40px;">Calculate</button>
         </div>
         <div class="sales-custom-result" id="customSaleResult">
@@ -8226,6 +8244,32 @@ function openProductSaleModal(){
   refreshProductSaleAnnouncedRate();
 }
 function closeProductSaleModal(){document.getElementById('productSaleOverlay')?.classList.remove('show');}
+function refreshPsCustomerOptions(raw,from,to,shopFilter,mode){
+  const wrap=document.getElementById('psCustomerWrap');
+  const select=document.getElementById('psCustomer');
+  const label=document.getElementById('psShopLabel');
+  if(label)label.textContent='Party';
+  if(!wrap||!select)return '';
+  if(mode!=='star'){
+    wrap.hidden=true;
+    fillSelectOptions(select,[],'All Customers',false);
+    return '';
+  }
+  wrap.hidden=false;
+  const names=new Map();
+  (raw||[]).forEach(inv=>{
+    if(getInvoicePartyType(inv)!=='star')return;
+    if(shopFilter&&(inv.shopName||'').trim()!==shopFilter)return;
+    const day=invDateISO(inv);
+    if(!day||day<from||day>to)return;
+    const name=String(inv.customerName||'').trim();
+    if(!name)return;
+    const key=name.toLocaleLowerCase('en');
+    if(!names.has(key))names.set(key,name);
+  });
+  fillSelectOptions(select,[...names.values()].sort((a,b)=>a.localeCompare(b)),'All Customers',false);
+  return select.value||'';
+}
 function calcProductSale(){
   const from=document.getElementById('psFrom').value,to=document.getElementById('psTo').value;
   if(!from||!to){setPsToday();return calcProductSale();}
@@ -8233,12 +8277,19 @@ function calcProductSale(){
   const map={};
   const psMode=partyFilters.ps||'all';
   const raw=(typeof allHistory!=='undefined'&&allHistory)?allHistory:[];
+  const customerFilter=refreshPsCustomerOptions(raw,from,to,shopFilter,psMode);
+  const customerNote=document.getElementById('psCustomerNote');
+  if(customerNote){
+    customerNote.hidden=!(psMode==='star'&&customerFilter);
+    customerNote.textContent=customerFilter?'Showing product sales for '+customerFilter+(shopFilter?' · '+shopFilter:'')+' in the selected date range.':'';
+  }
   const list=psMode==='salesman'
     ? (()=>{ const id=document.getElementById('psSalesman')?.value||'';
         return id&&scDashStaffLoaded ? raw.filter(inv=>scDashStaffCreators.get(String(inv.id))===id) : []; })()
     : filterByPartyMode(raw,psMode);
   list.forEach(inv=>{
     if(shopFilter&&(inv.shopName||'').trim()!==shopFilter)return;
+    if(customerFilter&&String(inv.customerName||'').trim().toLocaleLowerCase('en')!==customerFilter.toLocaleLowerCase('en'))return;
     const d=parseInvDate(inv);if(!d)return;
     const day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     if(day<from||day>to)return;
@@ -8257,6 +8308,7 @@ function calcProductSale(){
   document.getElementById('psCount').textContent=rows.length;
   document.getElementById('psQty').textContent=Math.round(rows.reduce((a,r)=>a+r.qty,0)*100)/100;
   document.getElementById('psWgt').textContent=(Math.round(rows.reduce((a,r)=>a+r.weight,0)*100)/100)+' kg';
+  document.getElementById('psAmount').textContent='Rs. '+fmt(rows.reduce((a,r)=>a+r.amount,0));
   const tbody=document.getElementById('psBody');
   const note=document.getElementById('psAnnouncedNote');
   const historyMatches=psHistoricalPrices?.from===from&&psHistoricalPrices?.to===to;
@@ -8286,7 +8338,12 @@ document.addEventListener('keydown', function(e) {
 function openSalesModal() {
   calcPeriodSales();
   document.getElementById('salesOverlay').classList.add('show');
-  document.getElementById('saleDays').value = '7';
+  const todayISO=getPakistanDateISO();
+  const fromDate=new Date(todayISO+'T12:00:00');
+  fromDate.setDate(fromDate.getDate()-6);
+  const fromISO=fromDate.getFullYear()+'-'+String(fromDate.getMonth()+1).padStart(2,'0')+'-'+String(fromDate.getDate()).padStart(2,'0');
+  document.getElementById('saleCustomFrom').value=fromISO;
+  document.getElementById('saleCustomTo').value=todayISO;
   calcCustomSale();
 }
 function closeSalesModal() {
@@ -8382,19 +8439,25 @@ function calcPeriodSales() {
   document.getElementById('saleMonthCnt').textContent = month.count + (month.count === 1 ? ' invoice' : ' invoices');
 }
 function calcCustomSale() {
-  const days = Math.max(1, Math.min(365, parseInt(document.getElementById('saleDays').value) || 7));
-  document.getElementById('saleDays').value = days;
-  const now = new Date();
-  const from = new Date(startOfDay(now));
-  from.setDate(from.getDate() - (days - 1)); // inclusive of today
-  const result = sumInvoices(filterByRange(from, now));
-  document.getElementById('saleCustom').textContent = fmtSale(result.total);
-  document.getElementById('saleCustomMeta').textContent =
-    result.count + (result.count === 1 ? ' invoice' : ' invoices') +
-    ' · last ' + days + ' day' + (days === 1 ? '' : 's') +
-    ' (' + from.toLocaleDateString() + ' – ' + now.toLocaleDateString() + ')';
+  const fromISO=document.getElementById('saleCustomFrom')?.value||'';
+  const toISO=document.getElementById('saleCustomTo')?.value||'';
+  const amountEl=document.getElementById('saleCustom');
+  const metaEl=document.getElementById('saleCustomMeta');
+  if(!fromISO||!toISO||fromISO>toISO){
+    amountEl.textContent='—';
+    metaEl.textContent='Please select a valid From and To date range.';
+    document.getElementById('customSaleResult').classList.add('show');
+    renderSalesList([], 'Custom period');
+    return;
+  }
+  const from=new Date(fromISO+'T12:00:00');
+  const to=new Date(toISO+'T12:00:00');
+  const result=sumInvoices(filterByRange(from,to));
+  amountEl.textContent=fmtSale(result.total);
+  metaEl.textContent=result.count+(result.count===1?' invoice':' invoices')+
+    ' · '+from.toLocaleDateString()+' – '+to.toLocaleDateString();
   document.getElementById('customSaleResult').classList.add('show');
-  renderSalesList(result.list, 'Last ' + days + ' day' + (days === 1 ? '' : 's'));
+  renderSalesList(result.list, 'Custom period');
 }
 function renderSalesList(list, title) {
   document.getElementById('salesListTitle').textContent = title || 'Invoices in period';
