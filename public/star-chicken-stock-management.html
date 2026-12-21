@@ -53,6 +53,18 @@ tfoot td{font-size:12px}}
 .sc-recalc-card{background:#fff;border-radius:14px;padding:18px;width:min(740px,100%);max-height:90vh;display:flex;flex-direction:column;gap:12px}
 .sc-recalc-card h2{margin:0;font-size:19px}.sc-recalc-scroll{overflow:auto;min-height:70px}.sc-recalc-scroll table{width:100%}.sc-recalc-scroll td{text-align:right}.sc-recalc-scroll td:first-child{text-align:left;white-space:normal}
 #scStockReadOnlyNote{background:#ffefd1;border:1px solid #e6c58e;border-radius:7px;padding:8px 12px;color:#76490d;font-size:12px;font-weight:700;margin:7px 0}
+.sc-reorder-overlay[hidden]{display:none!important}
+.sc-reorder-overlay{position:fixed;inset:0;z-index:120;background:#0008;display:flex;align-items:center;justify-content:center;padding:14px}
+.sc-reorder-card{background:#fff;border:1px solid var(--l);border-radius:14px;padding:16px;width:min(720px,96vw);max-height:90vh;display:flex;flex-direction:column;gap:10px;box-shadow:0 16px 50px #0003}
+.sc-reorder-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.sc-reorder-head h2{margin:0;font-size:19px}
+.sc-reorder-list{overflow:auto;min-height:90px;max-height:62vh;display:flex;flex-direction:column;gap:5px;padding:2px}
+.sc-reorder-item{display:flex;align-items:center;gap:9px;padding:7px 9px;border:1px solid #eadfca;border-radius:8px;background:#fffdf8;cursor:grab}
+.sc-reorder-item.dragging{opacity:.45;border:1px dashed var(--r)}.sc-reorder-grip{color:#8b806f;font-size:18px;cursor:grab;user-select:none}
+.sc-reorder-name{flex:1;font-weight:600;min-width:0}.sc-reorder-position{font-size:12px;color:#817664;min-width:30px}
+.sc-reorder-move{background:#fff;color:var(--d);border:1px solid var(--l);padding:4px 10px;min-width:34px}.sc-reorder-move:disabled{opacity:.35;cursor:not-allowed}
+.sc-reorder-foot{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #eee;padding-top:10px}
+@media(max-width:640px){.sc-reorder-card{width:100%;max-height:92vh;padding:12px}.sc-reorder-list{max-height:67vh}.sc-reorder-item{padding:8px 6px;gap:6px}.sc-reorder-name{font-size:13px}.sc-reorder-position{min-width:24px}.sc-reorder-move{min-width:38px;padding:7px 10px}}
+
 </style></head><body>
 <header><img src="data:image/jpeg;base64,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" alt=""><h1>STAR CHICKEN<small>Stock Management System</small></h1>
 <div class="dt"><button class="g" onclick="shift(-1)" title="Previous day">◀</button><label for="rangeFrom" style="font-size:12px;font-weight:700">From</label><input type="date" id="rangeFrom"><label for="date" style="font-size:12px;font-weight:700">To</label><input type="date" id="date"><button class="g" onclick="shift(1)" title="Next day">▶</button><button class="g" onclick="setStockRangeToday()">Today</button></div></header>
@@ -60,7 +72,7 @@ tfoot td{font-size:12px}}
 <main>
 <section id="dash"><div class="bar"><b id="dl"></b><span class="sp"></span><button class="g" onclick="backup()">⬇ Backup</button><button class="g" onclick="document.getElementById('imp').click()">⬆ Restore</button><input id="imp" type="file" accept=".json" hidden></div><div class="cards" id="cards"></div></section>
 <section id="sheet" class="hide"><div class="bar"><div class="chips" id="chips"></div></div>
-<div class="bar"><b id="sl"></b><span id="st" class="tag"></span><span class="sp"></span><input id="q" placeholder="Search item…" style="padding:6px 8px;border:1px solid var(--l);border-radius:6px"><span id="scAutoOpeningNote" class="tag" title="Opening carries forward from the latest saved earlier sheet. Existing opening values are preserved.">Opening automatic</span><button class="g" onclick="exportDay()">Excel</button><button class="g" onclick="shotSheet('pdf')">PDF</button><button class="g" onclick="shotSheet('img')">Photo</button><button id="scRecalcBtn" class="g" type="button" onclick="scPreviewOpening()" hidden>↻ Recalculate Opening (Admin)</button><button id="scStockSaveBtn" class="ok" onclick="save()">💾 Save</button></div>
+<div class="bar"><b id="sl"></b><span id="st" class="tag"></span><span class="sp"></span><input id="q" placeholder="Search item…" style="padding:6px 8px;border:1px solid var(--l);border-radius:6px"><span id="scAutoOpeningNote" class="tag" title="Opening carries forward from the latest saved earlier sheet. Existing opening values are preserved.">Opening automatic</span><button class="g" onclick="exportDay()">Excel</button><button class="g" onclick="shotSheet('pdf')">PDF</button><button class="g" onclick="shotSheet('img')">Photo</button><button id="scRecalcBtn" class="g" type="button" onclick="scPreviewOpening()" hidden>↻ Recalculate Opening (Admin)</button><button id="scReorderStockBtn" class="g" type="button" onclick="scOpenStockReorder()" hidden>↕ Reorder Items (Admin)</button><button id="scStockSaveBtn" class="ok" onclick="save()">💾 Save</button></div>
 <div class="wrap"><table class="t"><thead><tr><th>No</th><th>Detail</th><th>Packing Size</th><th>Bal</th><th>Receive</th><th>Sale</th><th>Return/Transfer</th><th>Balance</th></tr><tr class="u"><th></th><th></th><th>Kg</th><th>Pkts</th><th>Pkts</th><th>Pkts</th><th>Pkts</th><th>Pkts</th></tr></thead><tbody id="tb"></tbody><tfoot id="tf"></tfoot></table></div>
 <p class="note">Stock Sheet edits only the <strong>To Date</strong> shown above; the From/To range applies to Dashboard summaries and Reports. Balance = Bal + Receive − Sale − Return/Transfer. <strong>Sale</strong> is filled automatically from POS Product Sale (same date + branch). Enter / ↑ ↓ move between rows. Next day’s Bal fills automatically from the last saved balance.</p></section>
 <section id="rep" class="hide"><div class="bar"><select id="rb"></select>
@@ -69,6 +81,14 @@ From <input type="date" id="rf"> To <input type="date" id="rt"><span class="sp">
 <div class="wrap"><table class="t"><thead><tr><th>No</th><th>Detail</th><th>Packing</th><th>Opening Bal</th><th>Total Receive</th><th>Total Sale</th><th>Total Return/Transfer</th><th>Balance</th></tr></thead><tbody id="rtb"></tbody><tfoot id="rtf"></tfoot></table></div>
 <p class="note" id="rn"></p></section>
 </main>
+<div id="scStockReorderOverlay" class="sc-reorder-overlay" hidden role="dialog" aria-modal="true" aria-label="Reorder Stock Sheet products">
+ <div class="sc-reorder-card">
+  <div class="sc-reorder-head"><h2>↕ Reorder Stock Items — Admin</h2><button class="g" type="button" onclick="scCloseStockReorder()">✕</button></div>
+  <p class="note">Drag products into the sequence you want. On phones, use the ↑ and ↓ buttons. The same saved order is used in the Order module. Historical quantities stay attached to their original products.</p>
+  <div class="sc-reorder-list" id="scStockReorderList"></div>
+  <div class="sc-reorder-foot"><button class="g" type="button" onclick="scCloseStockReorder()">Cancel</button><button id="scStockReorderSave" class="ok" type="button" onclick="scSaveStockReorder()">Save New Order</button></div>
+ </div>
+</div>
 <div id="scRecalcOverlay" class="sc-recalc-overlay" hidden role="dialog" aria-modal="true" aria-label="Opening balance changes">
  <div class="sc-recalc-card"><h2>Recalculate Opening — Admin</h2>
  <p id="scRecalcInfo" class="note"></p><div class="sc-recalc-scroll"><table><thead><tr><th>Product</th><th>Current Opening</th><th>Correct Opening</th><th>Difference</th></tr></thead><tbody id="scRecalcRows"></tbody></table></div>
@@ -191,9 +211,10 @@ async function scLoadInventoryRole(){
 }
 function scUpdateStockPermissions(){
  const allowed=scInventoryCanEdit(),admin=scInventoryRole==='admin';
- const saveBtn=$('scStockSaveBtn'),recalcBtn=$('scRecalcBtn');
+ const saveBtn=$('scStockSaveBtn'),recalcBtn=$('scRecalcBtn'),reorderBtn=$('scReorderStockBtn');
  if(saveBtn){saveBtn.disabled=!allowed;saveBtn.title=allowed?'Save this stock sheet':'Staff can edit stock only for today (Pakistan time)';}
  if(recalcBtn){recalcBtn.hidden=!admin;recalcBtn.disabled=!cloudReady||!DB?.[cur]?.[date];}
+ if(reorderBtn){reorderBtn.hidden=!admin;reorderBtn.disabled=!admin||!cloudReady||!scStockOrderLoaded;}
  let note=$('scStockReadOnlyNote');
  if(!note){note=document.createElement('div');note.id='scStockReadOnlyNote';$('sheet').insertBefore(note,$('sheet').querySelector('.wrap'));}
  note.hidden=allowed;
@@ -237,14 +258,15 @@ if(autoNote){
   const hasPrior=!!prev(cur,date);
   autoNote.textContent=hasPrior?(dirty&&scAutoOpeningPending?'Opening auto-filled · Save to confirm':'✓ Opening from previous saved sheet'):'No earlier sheet to carry forward';
 }$("st").textContent=sv?"Saved":"Not saved";$("st").className="tag "+(sv?"":"n");
-$("tb").innerHTML=ITEMS.map((it,i)=>{const a=draft.r[i];return`<tr data-i="${i}"><td class="n">${i+1}</td><td>${it[0]}</td><td class="p">${it[1]||""}</td>`+
+const displayIndices=scStockOrderedIndices();
+$("tb").innerHTML=displayIndices.map((i,position)=>{const it=ITEMS[i],a=draft.r[i];return`<tr data-i="${i}"><td class="n">${position+1}</td><td>${it[0]}</td><td class="p">${it[1]||""}</td>`+
 [0,1,2,3].map(c=>`<td><input type="number" step="any" min="0" data-c="${c}" value="${a[c]}"></td>`).join("")+`<td class="b"></td></tr>`}).join("");
 draft.r.forEach((_,i)=>rowCalc(i));totals();filter();scUpdateStockPermissions()}
 function pick(b){if(!chk())return;cur=b;draft=null;sheet()}
-function rowCalc(i){const td=$("tb").children[i].lastChild,v=bal(draft.r[i]);td.textContent=f2(v);td.classList.toggle("neg",v<0)}
+function rowCalc(i){const tr=$("tb").querySelector(`tr[data-i="${i}"]`);if(!tr)return;const td=tr.lastElementChild,v=bal(draft.r[i]);td.textContent=f2(v);td.classList.toggle("neg",v<0)}
 function totals(){let h="";const K=[0,1,2,3,4],P=K.map(c=>draft.r.reduce((t,a)=>t+(c<4?n(a[c]):bal(a)),0)),W=K.map(c=>draft.r.reduce((t,a,i)=>t+(c<4?n(a[c]):bal(a))*ITEMS[i][1],0));
 $("tf").innerHTML=`<tr><td colspan="3">Total (Pkts)</td>${P.map(v=>`<td>${f2(v)}</td>`).join("")}</tr><tr><td colspan="3">Total (Kg)</td>${W.map(v=>`<td>${f2(v)}</td>`).join("")}</tr>`}
-function filter(){const q=$("q").value.toLowerCase();[...$("tb").children].forEach((tr,i)=>tr.style.display=scStockShowRow(i)&&ITEMS[i][0].toLowerCase().includes(q)?"":"none")}
+function filter(){const q=$("q").value.toLowerCase();[...$("tb").children].forEach(tr=>{const i=Number(tr.dataset.i);tr.style.display=scStockShowRow(i)&&String(ITEMS[i]?.[0]||"").toLowerCase().includes(q)?"":"none"})}
 $("q").oninput=filter;
 $("tb").addEventListener("input",e=>{const c=Number(e.target.dataset.c);if(!scInventoryCanEdit()||c===2||(scInventoryRole==="staff"&&c!==1&&c!==3)){e.preventDefault();sheet();toast("Only Receive and Return/Transfer can be entered by Staff today");return;}const tr=e.target.closest("tr");if(!tr)return;const i=+tr.dataset.i;draft.r[i][c]=e.target.value;dirty=true;rowCalc(i);totals()});
 $("tb").addEventListener("focusin",e=>{const tr=e.target.closest("tr");if(tr)$("tb").querySelectorAll("tr.row-active").forEach(r=>r.classList.remove("row-active")),tr.classList.add("row-active")});
@@ -278,7 +300,7 @@ if(!$("rf").value){$("rf").value=$("rt").value=date}
 const f=$("rf").value,t=$("rt").value,b=$("rb").value,a=b==="*"?aggAll(f,t):agg(b,f,t);
 if(!a){$("rtb").innerHTML="";$("rtf").innerHTML="";$("rn").textContent="No saved records for this selection.";return}
 $("rn").textContent="Period: "+fd(f)+" to "+fd(t)+" · Opening balance is taken from the first saved date in the period.";
-$("rtb").innerHTML=ITEMS.map((it,i)=>{const v=a[i];return`<tr><td class="n">${i+1}</td><td>${it[0]}</td><td class="p">${it[1]||""}</td><td class="p">${f2(v[0])}</td><td class="p">${f2(v[1])}</td><td class="p">${f2(v[2])}</td><td class="p">${f2(v[3])}</td><td class="b">${f2(v[0]+v[1]-v[2]-v[3])}</td></tr>`}).join("");
+$("rtb").innerHTML=scStockOrderedIndices().map((i,position)=>{const it=ITEMS[i],v=a[i];return`<tr><td class="n">${position+1}</td><td>${it[0]}</td><td class="p">${it[1]||""}</td><td class="p">${f2(v[0])}</td><td class="p">${f2(v[1])}</td><td class="p">${f2(v[2])}</td><td class="p">${f2(v[3])}</td><td class="b">${f2(v[0]+v[1]-v[2]-v[3])}</td></tr>`}).join("");
 const T=[0,1,2,3].map(c=>a.reduce((s,v)=>s+v[c],0));$("rtf").innerHTML=`<tr><td colspan="3">Total (Pkts)</td>${T.map(v=>`<td>${f2(v)}</td>`).join("")}<td>${f2(T[0]+T[1]-T[2]-T[3])}</td></tr>`}
 ["rf","rt","rb"].forEach(x=>$(x).onchange=report);
 async function sheetXL(wb,name,title,f,t,a,img){
@@ -295,7 +317,7 @@ ws.addImage(img,{tl:{col:0.1,row:0.1},ext:{width:60,height:60}});
 const H=["No","Detail","Packing Size (Kg)","Opening Bal","Receive","Sale","Return/Transfer","Balance"];
 const hr=ws.getRow(6);H.forEach((h,i)=>{const c=hr.getCell(i+1);c.value=h;c.font={bold:true,color:{argb:"FFFFFFFF"}};c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFE02B2B"}};c.alignment={horizontal:"center",vertical:"middle",wrapText:true};c.border=bd});hr.height=30;
 const ur=ws.getRow(7);for(let i=1;i<=8;i++){const c=ur.getCell(i);c.value=i>3?"Pkts":"";c.font={bold:true};c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF5A623"}};c.alignment={horizontal:"center"};c.border=bd}
-ITEMS.forEach((it,i)=>{const r=8+i,v=a[i],row=ws.getRow(r);row.values=[i+1,it[0],it[1]||null,v[0],v[1],v[2],v[3],{formula:`D${r}+E${r}-F${r}-G${r}`,result:v[0]+v[1]-v[2]-v[3]}];
+scStockOrderedIndices().forEach((i,position)=>{const it=ITEMS[i],r=8+position,v=a[i],row=ws.getRow(r);row.values=[position+1,it[0],it[1]||null,v[0],v[1],v[2],v[3],{formula:`D${r}+E${r}-F${r}-G${r}`,result:v[0]+v[1]-v[2]-v[3]}];
 row.eachCell({includeEmpty:true},(c,k)=>{c.border=bd;if(k>2)c.alignment={horizontal:"center"};if(k>=3)c.numFmt="0.##";if(i%2)c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFFFF8E6"}}});row.getCell(8).font={bold:true}});
 const e=7+ITEMS.length,tr=e+1,kr=e+2,L="DEFGH".split("");
 [["Total (Pkts)",c=>`SUM(${c}8:${c}${e})`],["Total Weight (Kg)",c=>`SUMPRODUCT($C$8:$C$${e},${c}8:${c}${e})`]].forEach(([lab,fn],j)=>{const r=tr+j,row=ws.getRow(r);ws.mergeCells(`A${r}:C${r}`);row.getCell(1).value=lab;
@@ -322,11 +344,11 @@ if(kind==="img"){const A=document.createElement("a");A.href=c.toDataURL("image/p
 else{const pdf=new jspdf.jsPDF("p","mm","a4"),pg=Math.floor(c.width*277/190);for(let y=0,k=0;y<c.height;y+=pg,k++){const h=Math.min(pg,c.height-y),x=document.createElement("canvas");x.width=c.width;x.height=h;x.getContext("2d").drawImage(c,0,y,c.width,h,0,0,c.width,h);if(k)pdf.addPage();pdf.addImage(x.toDataURL("image/jpeg",.92),"JPEG",10,10,190,h*190/c.width)}pdf.save(fname+".pdf")}
 }catch(e){toast("Could not create file")}box.remove()}
 const HD=["No","Detail","Pack (Kg)","Bal","Receive","Sale","Return/Transfer","Balance"],z=v=>n(v)?f2(n(v)):"";
-function shotSheet(kind){const r=draft.r,rows=ITEMS.map((it,i)=>[i+1,it[0],it[1]||"",z(r[i][0]),z(r[i][1]),z(r[i][2]),z(r[i][3]),f2(bal(r[i]))]);
+function shotSheet(kind){const r=draft.r,rows=scStockOrderedIndices().map((i,position)=>{const it=ITEMS[i];return[position+1,it[0],it[1]||"",z(r[i][0]),z(r[i][1]),z(r[i][2]),z(r[i][3]),f2(bal(r[i]))]});
 const g=c=>r.map(a=>c<4?n(a[c]):bal(a)),S=(c,w)=>f2(g(c).reduce((t,v,i)=>t+v*(w?ITEMS[i][1]:1),0)),K=[0,1,2,3,4];
 snap(kind,cur+" Branch – Stock Sheet","Date: "+fd(date),HD,rows,[["Total (Pkts)",...K.map(c=>S(c,0))],["Total (Kg)",...K.map(c=>S(c,1))]],"StarChicken_"+cur+"_"+date)}
 function shotRep(kind){const f=$("rf").value,t=$("rt").value,b=$("rb").value,a=b==="*"?aggAll(f,t):agg(b,f,t);if(!a)return toast("No saved data in this period");
-const rows=ITEMS.map((it,i)=>{const v=a[i];return[i+1,it[0],it[1]||"",z(v[0]),z(v[1]),z(v[2]),z(v[3]),f2(v[0]+v[1]-v[2]-v[3])]});
+const rows=scStockOrderedIndices().map((i,position)=>{const it=ITEMS[i],v=a[i];return[position+1,it[0],it[1]||"",z(v[0]),z(v[1]),z(v[2]),z(v[3]),f2(v[0]+v[1]-v[2]-v[3])]});
 const T=w=>{const x=[0,1,2,3].map(c=>a.reduce((s,v,i)=>s+v[c]*(w?ITEMS[i][1]:1),0));return[...x,x[0]+x[1]-x[2]-x[3]].map(f2)};
 snap(kind,"Stock Report – "+(b==="*"?"All Branches":b+" Branch"),(f===t?"Date: "+fd(f):"Period: "+fd(f)+" to "+fd(t)),["No","Detail","Pack (Kg)","Opening Bal","Total Receive","Total Sale","Total Return/Transfer","Balance"],rows,[["Total (Pkts)",...T(0)],["Total (Kg)",...T(1)]],"StarChicken_Report_"+(b==="*"?"AllBranches":b)+"_"+f+(f===t?"":"_to_"+t))}
 function backup(){const A=document.createElement("a");A.href=URL.createObjectURL(new Blob([JSON.stringify(DB)],{type:"application/json"}));A.download="StarChicken_Stock_Backup_"+ymd(new Date())+".json";A.click()}
@@ -448,6 +470,71 @@ document.addEventListener('visibilitychange',()=>{
 
 
 let scInventoryCatalog=[];
+let scStockDisplayOrder=[];
+let scStockOrderLoaded=false;
+let scStockReorderDraft=[];
+let scStockDraggedIndex=null;
+function scStockValidIndices(){
+ const fromCatalog=scInventoryCatalog.filter(p=>p.stockIndex!==null&&p.stockIndex!==undefined).map(p=>Number(p.stockIndex)).filter(Number.isInteger);
+ return [...new Set(fromCatalog)].sort((a,b)=>a-b);
+}
+function scStockOrderedIndices(){
+ const valid=scStockValidIndices(),allowed=new Set(valid),seen=new Set(),out=[];
+ for(const raw of (scStockDisplayOrder||[])){const ix=Number(raw);if(allowed.has(ix)&&!seen.has(ix)){seen.add(ix);out.push(ix);}}
+ for(const ix of valid)if(!seen.has(ix))out.push(ix);
+ return out;
+}
+async function scLoadStockOrder(){
+ try{
+  const r=await fetch('/api/stock/order',{credentials:'same-origin',cache:'no-store'});
+  const d=await scResponseError(r,'Could not load Stock Sheet order');
+  scStockDisplayOrder=Array.isArray(d.order)?d.order.map(Number):[];scStockOrderLoaded=true;
+ }catch(e){scStockDisplayOrder=[];scStockOrderLoaded=false;console.warn('Could not load Stock Sheet display order:',e.message);}
+ scUpdateStockPermissions();
+}
+function scStockEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function scRenderStockReorder(){
+ const list=$('scStockReorderList');if(!list)return;
+ const byIndex=new Map(scInventoryCatalog.filter(p=>p.stockIndex!==null&&p.stockIndex!==undefined).map(p=>[Number(p.stockIndex),p.name]));
+ $('scStockReorderList').innerHTML=scStockReorderDraft.map((ix,pos)=>`
+  <div class="sc-reorder-item" draggable="true" data-stock-index="${ix}">
+   <span class="sc-reorder-grip" aria-hidden="true">⠿</span><span class="sc-reorder-position">${pos+1}.</span>
+   <span class="sc-reorder-name">${scStockEscape(byIndex.get(ix)||('Product '+(ix+1)))}</span>
+   <button class="sc-reorder-move" type="button" data-order-move="-1" data-stock-index="${ix}" ${pos===0?'disabled':''} title="Move up">↑</button>
+   <button class="sc-reorder-move" type="button" data-order-move="1" data-stock-index="${ix}" ${pos===scStockReorderDraft.length-1?'disabled':''} title="Move down">↓</button>
+  </div>`).join('');
+ const save=$('scStockReorderSave');if(save)save.disabled=JSON.stringify(scStockReorderDraft)===JSON.stringify(scStockOrderedIndices());
+}
+function scMoveStockOrder(index,delta){
+ const from=scStockReorderDraft.indexOf(Number(index)),to=from+delta;if(from<0||to<0||to>=scStockReorderDraft.length)return;
+ const [item]=scStockReorderDraft.splice(from,1);scStockReorderDraft.splice(to,0,item);scRenderStockReorder();
+}
+function scOpenStockReorder(){
+ if(scInventoryRole!=='admin')return toast('Admin access required');
+ if(!scStockOrderLoaded)return toast('Stock order service is unavailable. Please check the server deployment.');
+ if(dirty)return toast('Please save the current stock sheet before changing product order.');
+ scStockReorderDraft=scStockOrderedIndices().slice();scRenderStockReorder();$('scStockReorderOverlay').hidden=false;
+}
+function scCloseStockReorder(){$('scStockReorderOverlay').hidden=true;scStockReorderDraft=[];scStockDraggedIndex=null;}
+async function scSaveStockReorder(){
+ if(scInventoryRole!=='admin')return toast('Admin access required');
+ const order=scStockReorderDraft.slice(),btn=$('scStockReorderSave');
+ if(JSON.stringify(order)===JSON.stringify(scStockOrderedIndices()))return scCloseStockReorder();
+ btn.disabled=true;
+ try{
+  const r=await fetch('/api/stock/order',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({order})});
+  const d=await scResponseError(r,'Could not save Stock Sheet order');
+  scStockDisplayOrder=Array.isArray(d.order)?d.order:order;scStockOrderLoaded=true;scCloseStockReorder();
+  if(view==='sheet')sheet();else if(view==='rep')report();
+  toast('Stock Sheet and Order product sequence updated.');
+ }catch(e){toast(e.message||'Could not save item order');}
+ finally{if(!$('scStockReorderOverlay').hidden)scRenderStockReorder();scUpdateStockPermissions();}
+}
+$('scStockReorderList')?.addEventListener('click',e=>{const b=e.target.closest('[data-order-move]');if(b)scMoveStockOrder(b.dataset.stockIndex,Number(b.dataset.orderMove));});
+$('scStockReorderList')?.addEventListener('dragstart',e=>{const row=e.target.closest('.sc-reorder-item');if(!row)return;scStockDraggedIndex=Number(row.dataset.stockIndex);row.classList.add('dragging');if(e.dataTransfer){e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(scStockDraggedIndex));}});
+$('scStockReorderList')?.addEventListener('dragend',e=>{e.target.closest('.sc-reorder-item')?.classList.remove('dragging');scStockDraggedIndex=null;});
+$('scStockReorderList')?.addEventListener('dragover',e=>{if(e.target.closest('.sc-reorder-item'))e.preventDefault();});
+$('scStockReorderList')?.addEventListener('drop',e=>{const target=e.target.closest('.sc-reorder-item');if(!target)return;e.preventDefault();const from=scStockReorderDraft.indexOf(Number(scStockDraggedIndex)),to=scStockReorderDraft.indexOf(Number(target.dataset.stockIndex));if(from<0||to<0||from===to)return;const [item]=scStockReorderDraft.splice(from,1);scStockReorderDraft.splice(to,0,item);scStockDraggedIndex=null;scRenderStockReorder();});
 async function scLoadInventoryCatalog(){
  const r=await fetch('/api/products/catalog',{credentials:'same-origin',cache:'no-store'});
  if(!r.ok)throw Error('Product catalog unavailable');
@@ -465,7 +552,7 @@ function scStockRowHasHistory(i){
 }
 function scStockShowRow(i){const p=scInventoryCatalog.find(x=>x.stockIndex===i);if(!p||p.active)return true;const row=DB?.[cur]?.[date]?.r?.[i];return Array.isArray(row)&&row.some(x=>Number(x)!==0);}
 
-scLoadInventoryCatalog().then(()=>initializeCloudStock()).then(()=>scLoadInventoryRole()).then(() => {
+scLoadInventoryCatalog().then(()=>initializeCloudStock()).then(()=>scLoadInventoryRole()).then(()=>scLoadStockOrder()).then(() => {
   try {
     const p = new URLSearchParams(location.search || '');
     const b = (p.get('branch') || p.get('b') || '').trim();

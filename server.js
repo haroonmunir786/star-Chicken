@@ -373,6 +373,9 @@ function scNotifyPriceChanged(){
   scPriceEventVersion++;
   for(const response of scPriceEventClients){try{response.write('event: price-change\ndata: '+JSON.stringify({version:scPriceEventVersion})+'\n\n');}catch(_){scPriceEventClients.delete(response);}}
 }
+function scNotifyStockOrderChanged(){
+  for(const response of scPriceEventClients){try{response.write('event: stock-order-change\ndata: {}\n\n');}catch(_){scPriceEventClients.delete(response);}}
+}
 app.get('/api/prices/events',auth,(req,res)=>{
   if(!readRoleIdentity(req))return res.status(403).end();
   res.status(200).set({'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','Connection':'keep-alive','X-Accel-Buffering':'no'});
@@ -629,12 +632,34 @@ app.put('/api/products/archive',auth,adminOnly,async(req,res)=>{
 });
 // Order+stock legacy arrays retain their original indexes. New tracked items append ONLY.
 const SC_STOCK_BASE_LENGTH = 90;
+function scNormalizeStockDisplayOrder(stockIndexes, savedOrder){
+ const valid=[...new Set(stockIndexes.map(Number).filter(x=>Number.isInteger(x)&&x>=0))].sort((a,b)=>a-b);
+ const allowed=new Set(valid),seen=new Set(),out=[];
+ for(const raw of (Array.isArray(savedOrder)?savedOrder:[])){
+  const ix=Number(raw);if(allowed.has(ix)&&!seen.has(ix)){seen.add(ix);out.push(ix);}
+ }
+ for(const ix of valid)if(!seen.has(ix))out.push(ix);
+ return out;
+}
 async function scOrderCurrentCatalog(db){
- const r=await db.query('select product_name,kg_per_packet,is_active,order_index from public.sc_product_catalog where order_index is not null order by order_index');
+ const [r,s]=await Promise.all([
+  db.query('select product_name,kg_per_packet,is_active,order_index,stock_index from public.sc_product_catalog where order_index is not null order by order_index'),
+  db.query("select state->'stockDisplayOrder' as stock_display_order from public.stock_app_state where id=1")
+ ]);
  const items=SC_ORDER_ITEMS.map(x=>x.slice());const active=[];
  for(const p of r.rows){const index=Number(p.order_index);if(index>=items.length)while(items.length<=index)items.push(null);
   items[index]=[p.product_name,Number(p.kg_per_packet)];if(p.is_active)active.push(index);}
- return {items,active};
+ const saved=s.rows[0]?.stock_display_order;
+ const normalized=scNormalizeStockDisplayOrder(r.rows.filter(p=>p.stock_index!==null).map(p=>p.stock_index),saved);
+ const rank=new Map(normalized.map((ix,pos)=>[ix,pos]));
+ // Convert the shared Stock Sheet indexes to stable order_index values for the Order UI.
+ const displayOrder=[...r.rows].sort((a,b)=>{
+  const ai=a.stock_index===null?null:Number(a.stock_index),bi=b.stock_index===null?null:Number(b.stock_index);
+  const ar=ai===null?Number.MAX_SAFE_INTEGER:(rank.get(ai)??Number.MAX_SAFE_INTEGER-1);
+  const br=bi===null?Number.MAX_SAFE_INTEGER:(rank.get(bi)??Number.MAX_SAFE_INTEGER-1);
+  return ar===br?Number(a.order_index)-Number(b.order_index):ar-br;
+ }).map(p=>Number(p.order_index));
+ return {items,active,displayOrder};
 }
 
 /* ---------- Shop orders: read-only inventory reconciliation (never changes stock) ---------- */
@@ -971,11 +996,16 @@ app.put('/api/stock/state', auth, async (req, res) => {
   try{
     await client.query('begin');
     const old=await client.query('select state from public.stock_app_state where id=1 for update');
+    const oldState=old.rows[0]?.state||{};
+    const nextState={...state};
+    // Invoice sync / older clients send stockDB and posSales only. Keep the Admin display order.
+    if(!Array.isArray(nextState.stockDisplayOrder)&&Array.isArray(oldState.stockDisplayOrder))nextState.stockDisplayOrder=oldState.stockDisplayOrder;
+    if(JSON.stringify(nextState).length>1_800_000){await client.query('rollback');return res.status(413).json({error:'Stock data is too large to save'});}
     if(identity.role!=='admin'){
-      const invalid=scStockProtectedChanges(old.rows[0]?.state?.stockDB||{},state.stockDB||{},scStockToday(),old.rows[0]?.state?.posSales||{});
+      const invalid=scStockProtectedChanges(oldState.stockDB||{},nextState.stockDB||{},scStockToday(),oldState.posSales||{});
       if(invalid){await client.query('rollback');return res.status(403).json({error:invalid});}
     }
-    const r=await client.query(`insert into public.stock_app_state(id,state,updated_at) values(1,$1::jsonb,now()) on conflict(id) do update set state=excluded.state,updated_at=now() returning updated_at`,[JSON.stringify(state)]);
+    const r=await client.query(`insert into public.stock_app_state(id,state,updated_at) values(1,$1::jsonb,now()) on conflict(id) do update set state=excluded.state,updated_at=now() returning updated_at`,[JSON.stringify(nextState)]);
     await client.query('commit');scStockStateCache.invalidate();res.json({ok:true,updatedAt:r.rows[0].updated_at});
   }catch(e){await client.query('rollback').catch(()=>{});console.error('Could not save stock state:',e);res.status(500).json({error:'Could not save stock data. Verify the cloud state connection.'});}
   finally{client.release();}
@@ -1072,6 +1102,42 @@ app.put('/api/stock/day', auth, async (req,res)=>{
     console.error('Could not save daily stock sheet:',e);
     res.status(500).json({error:'Could not save this stock sheet. Please retry; your entries are still on screen.'});
   }finally{client.release();}
+});
+
+/* ---------- Shared Stock Sheet / Order product display order ----------
+   The array contains stock_index values. Product stock_index and order_index are never rewritten. */
+app.get('/api/stock/order',auth,async(req,res)=>{
+  if(!readRoleIdentity(req))return res.status(403).json({error:'POS login required'});
+  try{
+    const [catalog,state]=await Promise.all([
+      pool.query('select stock_index from public.sc_product_catalog where stock_index is not null'),
+      pool.query("select state->'stockDisplayOrder' as stock_display_order from public.stock_app_state where id=1")
+    ]);
+    const order=scNormalizeStockDisplayOrder(catalog.rows.map(x=>x.stock_index),state.rows[0]?.stock_display_order);
+    res.set('Cache-Control','no-store');res.json({order});
+  }catch(e){console.error('Stock display order read failed:',e);res.status(503).json({error:'Could not load Stock Sheet item order'});}
+});
+app.put('/api/stock/order',auth,adminOnly,async(req,res)=>{
+  const order=req.body?.order;
+  if(!Array.isArray(order)||order.length>500||order.some(x=>!Number.isInteger(x)||x<0||x>1000))return res.status(400).json({error:'A valid Stock Sheet product order is required'});
+  const client=await pool.connect();
+  try{
+    await client.query('begin');
+    const catalog=await client.query('select stock_index from public.sc_product_catalog where stock_index is not null order by stock_index');
+    const expected=catalog.rows.map(x=>Number(x.stock_index));
+    const normalized=scNormalizeStockDisplayOrder(expected,order);
+    if(order.length!==expected.length||new Set(order).size!==expected.length||normalized.length!==expected.length||expected.some(x=>!new Set(order).has(x))){
+      await client.query('rollback');return res.status(400).json({error:'The order must include every Stock Sheet product exactly once. Refresh and try again.'});
+    }
+    await client.query(`insert into public.stock_app_state(id,state,updated_at) values(1,'{"stockDB":{},"posSales":{}}'::jsonb,now()) on conflict(id) do nothing`);
+    const saved=await client.query(`update public.stock_app_state
+      set state=jsonb_set(coalesce(state,'{}'::jsonb),'{stockDisplayOrder}',$1::jsonb,true),updated_at=now()
+      where id=1 returning updated_at`,[JSON.stringify(order)]);
+    await writeAudit(client,req,'stock.display_order.updated',null,null,{productCount:order.length,order});
+    await client.query('commit');scStockStateCache.invalidate();scNotifyStockOrderChanged();
+    res.json({ok:true,order,updatedAt:saved.rows[0]?.updated_at});
+  }catch(e){await client.query('rollback').catch(()=>{});console.error('Stock display order save failed:',e);res.status(500).json({error:'Could not save Stock Sheet order. Existing stock records were not changed.'});}
+  finally{client.release();}
 });
 
 /* ---------- Customer details ---------- */
