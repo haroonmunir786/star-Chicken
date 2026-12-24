@@ -619,6 +619,43 @@ app.post('/api/products',auth,adminOnly,async(req,res)=>{
  }catch(e){await db.query('rollback').catch(()=>{});console.error('Product add failed',e);res.status(503).json({error:'Could not add product; no changes saved.'});}
  finally{db.release();}
 });
+app.put('/api/products/rename',auth,adminOnly,async(req,res)=>{
+ const oldName=String(req.body?.oldName||'').replace(/\s+/g,' ').trim();
+ const newName=String(req.body?.newName||'').replace(/\s+/g,' ').trim();
+ if(oldName.length<2||oldName.length>120||newName.length<2||newName.length>120)
+  return res.status(400).json({error:'Product names must be 2–120 characters'});
+ if(oldName===newName)return res.status(400).json({error:'Enter a different product name'});
+ const db=await pool.connect();
+ try{
+  await db.query('begin');
+  await db.query("select pg_advisory_xact_lock(hashtext('sc-products-add'))");
+  const found=await db.query('select * from public.sc_product_catalog where product_name=$1 for update',[oldName]);
+  if(!found.rowCount){await db.query('rollback');return res.status(404).json({error:'Product not found. Refresh the product list.'});}
+  const duplicate=await db.query('select 1 from public.sc_product_catalog where lower(trim(product_name))=lower($1) and product_name<>$2',[newName,oldName]);
+  if(duplicate.rowCount){await db.query('rollback');return res.status(409).json({error:'That product name is already used, including by an archived product.'});}
+  const oldPrice=await db.query('select 1 from public.sc_price_products where product_name=$1 for update',[oldName]);
+  if(!oldPrice.rowCount){await db.query('rollback');return res.status(409).json({error:'The product price record is missing. No changes were made.'});}
+  const priceConflict=await db.query('select 1 from public.sc_price_products where lower(trim(product_name))=lower($1) and product_name<>$2',[newName,oldName]);
+  if(priceConflict.rowCount){await db.query('rollback');return res.status(409).json({error:'A price record already uses that product name. No changes were made.'});}
+  // Product indexes are intentionally unchanged: existing stock rows and order item indexes remain attached.
+  const changed=await db.query('update public.sc_product_catalog set product_name=$2,changed_at=now(),changed_by=$3 where product_name=$1 returning *',[oldName,newName,auditIdentity(req).id]);
+  // If the price table has an ON UPDATE CASCADE FK, the parent update already moved this row.
+  const moved=await db.query('update public.sc_price_products set product_name=$2 where product_name=$1',[oldName,newName]);
+  if(!moved.rowCount){
+   const cascaded=await db.query('select 1 from public.sc_price_products where product_name=$1',[newName]);
+   if(!cascaded.rowCount)throw new Error('The product price record could not be renamed');
+  }
+  const product=changed.rows[0];
+  await writeAudit(db,req,'product.renamed',null,null,{oldName,newName,stockIndex:product.stock_index,orderIndex:product.order_index,category:product.category,packKg:Number(product.kg_per_packet)});
+  await db.query('commit');
+  scNotifyPriceChanged();
+  res.json({ok:true,oldName,newName,product:scProductDTO(product)});
+ }catch(e){
+  await db.query('rollback').catch(()=>{});
+  console.error('Product rename failed',e);
+  res.status(503).json({error:e.message==='The product price record could not be renamed'?e.message:'Could not rename product. No changes were saved.'});
+ }finally{db.release();}
+});
 app.put('/api/products/archive',auth,adminOnly,async(req,res)=>{
  const name=String(req.body?.name||'');const active=req.body?.active;
  if(!name||typeof active!=='boolean')return res.status(400).json({error:'Choose product and archive/restore action'});
@@ -861,6 +898,18 @@ async function scStockSalesForDay(db,branch,day){
     indexByName.set(key(p.product_name),ix);
     if(ix>maxIndex)maxIndex=ix;
   }
+  // Old invoice item names are immutable snapshots. Keep their original names
+  // mapped to the same permanent stock index after any later catalog rename.
+  try{
+    const renames=await db.query("select details from public.pos_activity_log where action='product.renamed' order by id asc");
+    for(const event of renames.rows){
+      const details=event.details||{},oldName=String(details.oldName||''),ix=Number(details.stockIndex);
+      if(oldName&&Number.isInteger(ix)&&ix>=0&&ix<=1000){
+        indexByName.set(key(oldName),ix);
+        if(ix>maxIndex)maxIndex=ix;
+      }
+    }
+  }catch(e){console.warn('Could not load product rename aliases for stock sales:',e.message);}
   const sales=new Array(maxIndex+1).fill(0);
   const invoices=await db.query(`select i.items from public.invoices i
     where i.invoice_date=$1::date and lower(trim(i.shop_name))=lower(trim($2))

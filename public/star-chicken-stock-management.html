@@ -284,6 +284,7 @@ async function save(){
   (POS_SALES[cur]=POS_SALES[cur]||{})[date]=Array.isArray(result.sales)?result.sales:[];
   if(result.previousDate&&Array.isArray(result.previousSales))(POS_SALES[cur]=POS_SALES[cur]||{})[result.previousDate]=result.previousSales;
   draft={b:cur,d:date,r:JSON.parse(JSON.stringify(savedRows))};dirty=false;
+  if(scInventoryCatalogRefreshPending){await scLoadInventoryCatalog();scInventoryCatalogRefreshPending=false;}
   toast("Saved to Supabase: "+cur+" – "+fd(date));sheet();
   if(scStockCatchup)scStockEventRefresh();
  }catch(e){toast(e.message||"Cloud save failed");}
@@ -544,6 +545,20 @@ async function scLoadInventoryCatalog(){
    ITEMS[i]=[p.name,p.packKg];
  }
 }
+let scInventoryCatalogEvents=null,scInventoryCatalogRefreshPending=false;
+async function scRefreshInventoryCatalog(){
+ try{
+  await scLoadInventoryCatalog();
+  if(dirty){scInventoryCatalogRefreshPending=true;return;}
+  scInventoryCatalogRefreshPending=false;
+  render();
+ }catch(e){console.warn('Shared product catalog refresh failed:',e.message);}
+}
+function scStartInventoryCatalogEvents(){
+ if(scInventoryCatalogEvents||!window.EventSource)return;
+ scInventoryCatalogEvents=new EventSource('/api/prices/events');
+ scInventoryCatalogEvents.addEventListener('price-change',scRefreshInventoryCatalog);
+}
 function scStockRowHasHistory(i){
  for(const branch of Object.values(DB||{}))for(const record of Object.values(branch||{})){
   const row=record?.r?.[i];if(Array.isArray(row)&&row.some(x=>Number(x)!==0))return true;
@@ -552,7 +567,7 @@ function scStockRowHasHistory(i){
 }
 function scStockShowRow(i){const p=scInventoryCatalog.find(x=>x.stockIndex===i);if(!p||p.active)return true;const row=DB?.[cur]?.[date]?.r?.[i];return Array.isArray(row)&&row.some(x=>Number(x)!==0);}
 
-scLoadInventoryCatalog().then(()=>initializeCloudStock()).then(()=>scLoadInventoryRole()).then(()=>scLoadStockOrder()).then(() => {
+scLoadInventoryCatalog().then(()=>initializeCloudStock()).then(()=>scLoadInventoryRole()).then(()=>{scStartInventoryCatalogEvents();return scLoadStockOrder();}).then(() => {
   try {
     const p = new URLSearchParams(location.search || '');
     const b = (p.get('branch') || p.get('b') || '').trim();
